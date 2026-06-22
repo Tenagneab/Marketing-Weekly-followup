@@ -51,3 +51,12 @@ export interface User {
   createdAt: string;
 }
 
+export interface UserFile {
+  id: string;
+  name: string;
+  mimeType: string;
+  size: number;
+  uploadDate: string;
+  ownerId: string;
+}
+

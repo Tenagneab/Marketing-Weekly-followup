@@ -5,8 +5,10 @@ import DashboardStats from './components/DashboardStats';
 import DirectionsSection from './components/DirectionsSection';
 import WeeklyPlansSection from './components/WeeklyPlansSection';
 import ProgressCheckingSection from './components/ProgressCheckingSection';
+import FileStorageSection from './components/FileStorageSection';
 import AuthScreen from './components/AuthScreen';
-import { ShieldAlert, Users, Layers, Video, Paintbrush, Film, Info, LayoutDashboard, Calendar, Eye, HelpCircle, ExternalLink, BellRing, LogOut } from 'lucide-react';
+import { api } from './lib/api';
+import { ShieldAlert, Users, Layers, Video, Paintbrush, Film, Info, LayoutDashboard, Calendar, Eye, HelpCircle, ExternalLink, BellRing, LogOut, HardDrive } from 'lucide-react';
 
 // Alert/Alarm synthesizer tone generator
 const playSynthSound = (type: 'alarm' | 'success') => {
@@ -81,7 +83,23 @@ export default function App() {
 
   const [currentRole, setCurrentRole] = useState<UserRole>('supervisor');
   const [teamDivision, setTeamDivision] = useState<Division | 'all'>('all');
-  const [activeTab, setActiveTab] = useState<'plans' | 'directions' | 'reviews'>('plans');
+  const [activeTab, setActiveTab] = useState<'plans' | 'directions' | 'reviews' | 'files'>('plans');
+
+  // Verify and sync active session validity check with Database server on component mount
+  useEffect(() => {
+    async function verifySession() {
+      const token = api.getToken();
+      if (token && currentUser) {
+        try {
+          await api.getMe();
+        } catch (err) {
+          // Force sign out if session token is expired / invalid
+          handleSignOut();
+        }
+      }
+    }
+    verifySession();
+  }, []);
 
   // Sync to localStorage
   useEffect(() => {
@@ -113,7 +131,8 @@ export default function App() {
     });
   };
 
-  const handleSignOut = () => {
+  const handleSignOut = async () => {
+    await api.logout();
     localStorage.removeItem('active_authorized_user');
     setCurrentUser(null);
     playSynthSound('success');
@@ -539,6 +558,19 @@ export default function App() {
               </span>
             )}
           </button>
+
+          <button
+            id="tab-btn-files"
+            onClick={() => setActiveTab('files')}
+            className={`pb-3 text-xs font-bold tracking-wider uppercase border-b-2 hover:border-orange-600 hover:text-orange-600 transition flex items-center gap-2 whitespace-nowrap cursor-pointer ${
+              activeTab === 'files' 
+                ? 'border-orange-600 text-orange-700 font-extrabold' 
+                : 'border-transparent text-slate-400'
+            }`}
+          >
+            <HardDrive size={14} />
+            Private Files Drive
+          </button>
         </div>
 
         {/* Panel renderers depending on selected tab */}
@@ -573,6 +605,12 @@ export default function App() {
               role={currentRole}
               onApproveTask={handleApproveTask}
               onRejectTask={handleRejectTask}
+            />
+          )}
+
+          {activeTab === 'files' && currentUser && (
+            <FileStorageSection
+              currentUser={currentUser}
             />
           )}
         </div>

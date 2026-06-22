@@ -1,6 +1,7 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { User, UserRole, Division } from '../types';
 import { KeyRound, UserPlus, LogIn, Sparkles, AlertCircle, ShieldAlert, Users, Film, Paintbrush, Layers, Video } from 'lucide-react';
+import { api } from '../lib/api';
 
 const DEFAULTS: User[] = [
   {
@@ -9,7 +10,6 @@ const DEFAULTS: User[] = [
     name: 'Jordan (Video Specialist)',
     role: 'team',
     division: 'video',
-    password: 'password',
     createdAt: new Date().toISOString()
   },
   {
@@ -18,7 +18,6 @@ const DEFAULTS: User[] = [
     name: 'Taylor (Branding Designer)',
     role: 'team',
     division: 'branding',
-    password: 'password',
     createdAt: new Date().toISOString()
   }
 ];
@@ -38,36 +37,35 @@ export default function AuthScreen({ onLoginSuccess }: AuthScreenProps) {
   const [role, setRole] = useState<UserRole>('team');
   const [division, setDivision] = useState<Division>('video');
 
-  // Load existing users or initialize with defaults
-  const getStoredUsers = (): User[] => {
-    const stored = localStorage.getItem('registered_users');
-    let list: User[] = [];
-    if (!stored) {
-      list = DEFAULTS;
-    } else {
-      list = JSON.parse(stored);
+  const [hasSupervisor, setHasSupervisor] = useState<boolean>(false);
+
+  // Load supervisor status on mount
+  useEffect(() => {
+    async function checkStatus() {
+      try {
+        const res = await api.checkSupervisor();
+        setHasSupervisor(res.hasSupervisor);
+      } catch (err: any) {
+        console.error("Error reading supervisor status:", err);
+      }
     }
-    // Deeply clean up the supervisor Alex if he exists from previous default state
-    const cleaned = list.filter(u => u.username !== 'alex');
-    if (cleaned.length !== list.length || !stored) {
-      localStorage.setItem('registered_users', JSON.stringify(cleaned));
+    checkStatus();
+  }, []);
+
+  const handleClearSupervisors = async () => {
+    try {
+      setError('');
+      await api.clearSupervisors();
+      setHasSupervisor(false);
+      setRole('team');
+      const res = await api.checkSupervisor();
+      setHasSupervisor(res.hasSupervisor);
+    } catch (err: any) {
+      setError(err?.message || 'Failed to reset historical supervisor records.');
     }
-    return cleaned;
   };
 
-  const [registeredUsers, setRegisteredUsers] = useState<User[]>(getStoredUsers);
-
-  const hasSupervisor = registeredUsers.some(u => u.role === 'supervisor');
-
-  const handleClearSupervisors = () => {
-    const currentUsers = getStoredUsers();
-    const updated = currentUsers.filter(u => u.role !== 'supervisor');
-    localStorage.setItem('registered_users', JSON.stringify(updated));
-    setRegisteredUsers(updated);
-    setRole('team'); // fallback of chosen option
-  };
-
-  const handleAuthSubmit = (e: React.FormEvent) => {
+  const handleAuthSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
 
@@ -78,67 +76,55 @@ export default function AuthScreen({ onLoginSuccess }: AuthScreenProps) {
       return;
     }
 
-    const currentUsers = getStoredUsers();
+    try {
+      if (isSignUp) {
+        if (!fullName.trim()) {
+          setError('Please enter your full name.');
+          return;
+        }
 
-    if (isSignUp) {
-      if (!fullName.trim()) {
-        setError('Please enter your full name.');
-        return;
+        const payload = {
+          username: formattedUsername,
+          password: password,
+          name: fullName.trim(),
+          role,
+          division: role === 'supervisor' ? 'all' : division,
+        };
+
+        const result = await api.register(payload);
+        onLoginSuccess(result.user);
+      } else {
+        const result = await api.login({ username: formattedUsername, password });
+        onLoginSuccess(result.user);
       }
-
-      // Check username collision
-      const exists = currentUsers.some(u => u.username === formattedUsername);
-      if (exists) {
-        setError('Username is already taken. Please try another one.');
-        return;
-      }
-
-      // If they tried to submit as a supervisor but one already exists, prevent it
-      if (role === 'supervisor' && currentUsers.some(u => u.role === 'supervisor')) {
-        setError('A supervisor account already exists. Only one supervisor admin is allowed.');
-        return;
-      }
-
-      // Register new user
-      const newUser: User = {
-        id: `user_${Date.now()}`,
-        username: formattedUsername,
-        name: fullName.trim(),
-        role,
-        division: role === 'supervisor' ? 'all' : division,
-        password: password,
-        createdAt: new Date().toISOString()
-      };
-
-      const updatedList = [...currentUsers, newUser];
-      localStorage.setItem('registered_users', JSON.stringify(updatedList));
-      setRegisteredUsers(updatedList);
-      onLoginSuccess(newUser);
-    } else {
-      // Find matching user
-      const foundUser = currentUsers.find(
-        u => u.username === formattedUsername && u.password === password
-      );
-
-      if (!foundUser) {
-        setError('Invalid username or password. Check the demo accounts below!');
-        return;
-      }
-
-      onLoginSuccess(foundUser);
+    } catch (err: any) {
+      setError(err?.message || 'Authentication error occurred.');
     }
   };
 
   // Switcher Helper to trigger demo login
-  const handleQuickLogin = (demoUser: User) => {
-    // Ensure user is present in localized list
-    const currentUsers = getStoredUsers();
-    if (!currentUsers.some(u => u.username === demoUser.username)) {
-      currentUsers.push(demoUser);
-      localStorage.setItem('registered_users', JSON.stringify(currentUsers));
-      setRegisteredUsers(currentUsers);
+  const handleQuickLogin = async (demoUser: User) => {
+    setError('');
+    const pw = 'password';
+    try {
+      const result = await api.login({ username: demoUser.username, password: pw });
+      onLoginSuccess(result.user);
+    } catch (err) {
+      // Register demo user if not logged in
+      try {
+        const payload = {
+          username: demoUser.username,
+          password: pw,
+          name: demoUser.name,
+          role: demoUser.role,
+          division: demoUser.division,
+        };
+        const result = await api.register(payload);
+        onLoginSuccess(result.user);
+      } catch (regErr: any) {
+        setError(regErr?.message || 'Failed to login as demo user.');
+      }
     }
-    onLoginSuccess(demoUser);
   };
 
   return (
