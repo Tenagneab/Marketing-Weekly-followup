@@ -21,20 +21,24 @@ if (!fs.existsSync(UPLOADS_DIR)) {
   fs.mkdirSync(UPLOADS_DIR, { recursive: true });
 }
 
-// In-memory sessions store mapping token -> User
-const SESSIONS = new Map<string, User>();
-
-// Setup DB file helper structure
+// Persistent sessions store helper mapped in database.json
 interface AppDatabase {
   users: User[];
   files: UserFile[];
+  sessions?: Record<string, User>;
 }
+
+const SESSIONS = new Map<string, User>();
 
 function readDB(): AppDatabase {
   try {
     if (fs.existsSync(DB_FILE)) {
       const data = fs.readFileSync(DB_FILE, "utf-8");
-      return JSON.parse(data) as AppDatabase;
+      const parsed = JSON.parse(data) as AppDatabase;
+      if (!parsed.sessions) {
+        parsed.sessions = {};
+      }
+      return parsed;
     }
   } catch (error) {
     console.error("Error reading database file:", error);
@@ -43,6 +47,7 @@ function readDB(): AppDatabase {
   const defaultDB: AppDatabase = {
     users: [],
     files: [],
+    sessions: {},
   };
   fs.writeFileSync(DB_FILE, JSON.stringify(defaultDB, null, 2), "utf-8");
   return defaultDB;
@@ -56,8 +61,32 @@ function writeDB(data: AppDatabase) {
   }
 }
 
-// Initial DB read/creation
-readDB();
+// Initial DB read/creation & sessions hydration
+const initialDB = readDB();
+if (initialDB.sessions) {
+  for (const [token, user] of Object.entries(initialDB.sessions)) {
+    SESSIONS.set(token, user);
+  }
+}
+
+function saveSession(token: string, user: User) {
+  SESSIONS.set(token, user);
+  const dbData = readDB();
+  if (!dbData.sessions) {
+    dbData.sessions = {};
+  }
+  dbData.sessions[token] = user;
+  writeDB(dbData);
+}
+
+function deleteSession(token: string) {
+  SESSIONS.delete(token);
+  const dbData = readDB();
+  if (dbData.sessions) {
+    delete dbData.sessions[token];
+    writeDB(dbData);
+  }
+}
 
 // Config Multer storage
 const upload = multer({
@@ -143,10 +172,10 @@ app.post("/api/auth/register", (req, res) => {
     // Automatically create session
     const sessionToken = crypto.randomBytes(24).toString("hex");
     
-    // Omit password hash for security before storing session & responding
+        // Omit password hash for security before storing session & responding
     const clientUser = { ...newUser };
     delete clientUser.password;
-    SESSIONS.set(sessionToken, clientUser);
+    saveSession(sessionToken, clientUser);
 
     return res.status(201).json({
       message: "Registration successful!",
@@ -179,9 +208,28 @@ app.post("/api/auth/login", (req, res) => {
     }
 
     const dbData = readDB();
-    const user = dbData.users.find(
-      (u) => u.username.toLowerCase() === username.toLowerCase()
+    const cleanInput = username.toLowerCase().trim();
+    
+    // Find account with a flexible match to avoid login frustration
+    let user = dbData.users.find(
+      (u) => u.username.toLowerCase() === cleanInput
     );
+
+    if (!user) {
+      user = dbData.users.find((u) => {
+        const reg = u.username.toLowerCase();
+        // 1. Check if input contains the registered username as a substring (e.g. entering email tenagneab0@gmail.com for username tenagneab)
+        if (cleanInput.includes(reg)) return true;
+        // 2. Check if registered username contains the input
+        if (reg.includes(cleanInput)) return true;
+        // 3. Check prefix if input is an email
+        if (cleanInput.includes("@")) {
+          const prefix = cleanInput.split("@")[0];
+          if (prefix.includes(reg) || reg.includes(prefix)) return true;
+        }
+        return false;
+      });
+    }
 
     if (!user || !user.password) {
       return res.status(401).json({ error: "Invalid username or password credentials." });
@@ -198,10 +246,10 @@ app.post("/api/auth/login", (req, res) => {
     // Issue session token
     const sessionToken = crypto.randomBytes(24).toString("hex");
     
-    // Omit sensitive details
+        // Omit sensitive details
     const clientUser = { ...user };
     delete clientUser.password;
-    SESSIONS.set(sessionToken, clientUser);
+    saveSession(sessionToken, clientUser);
 
     return res.json({
       message: "Logged in successfully!",
@@ -224,7 +272,7 @@ app.post("/api/auth/logout", authenticateToken, (req, res) => {
   const authHeader = req.headers["authorization"];
   const token = authHeader && authHeader.split(" ")[1];
   if (token) {
-    SESSIONS.delete(token);
+    deleteSession(token);
   }
   return res.json({ message: "Sign out successful." });
 });
@@ -413,10 +461,10 @@ app.post("/api/auth/clear-supervisors", (req, res) => {
     dbData.users = dbData.users.filter((u) => u.role !== "supervisor");
     writeDB(dbData);
 
-    // Revoke corresponding active sessions as well
-    for (const [token, user] of SESSIONS.entries()) {
+        // Revoke corresponding active sessions as well
+    for (const [token, user] of Array.from(SESSIONS.entries())) {
       if (user.role === "supervisor") {
-        SESSIONS.delete(token);
+        deleteSession(token);
       }
     }
 

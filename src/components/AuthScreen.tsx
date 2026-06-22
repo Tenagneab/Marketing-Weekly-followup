@@ -98,7 +98,11 @@ export default function AuthScreen({ onLoginSuccess }: AuthScreenProps) {
         onLoginSuccess(result.user);
       }
     } catch (err: any) {
-      setError(err?.message || 'Authentication error occurred.');
+      let msg = err?.message || 'Authentication error occurred.';
+      if (!isSignUp && msg.toLowerCase().includes('invalid username or password')) {
+        msg += ' Forgot your password? If you are the Supervisor, you can easily reset your account! Toggle the "Create Account" tab above, select "Supervisor" as role, and click "Reset Existing Supervisor Account" to register and set a new password.';
+      }
+      setError(msg);
     }
   };
 

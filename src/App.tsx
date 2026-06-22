@@ -89,7 +89,11 @@ export default function App() {
   useEffect(() => {
     async function verifySession() {
       const token = api.getToken();
-      if (token && currentUser) {
+      if (currentUser) {
+        if (!token) {
+          handleSignOut();
+          return;
+        }
         try {
           await api.getMe();
         } catch (err) {
