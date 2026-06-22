@@ -1,0 +1,6 @@
+{
+  "name": "Supervisor Portal & Team Workspace",
+  "description": "Internal communication portal for supervisors and team specialists with secure sign-in/up system, active weekly plans, division-scoped task feeds, and priority Supervisor alert chiming.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
