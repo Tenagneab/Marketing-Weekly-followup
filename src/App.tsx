@@ -372,11 +372,7 @@ export default function App() {
         </div>
       )}
 
-      {/* Premium Notification Banner if any urgent announcement */}
-      <div className="bg-indigo-900 text-indigo-100 py-2.5 px-4 text-center text-xs font-mono font-semibold flex items-center justify-center gap-2 border-b border-indigo-950">
-        <span className="bg-emerald-500 text-slate-950 text-[10px] font-extrabold px-1.5 py-0.5 rounded-md animate-pulse">CREATIVE OPS ACTIVE</span>
-        <span>Local workspace with full-stack synchronization enabled. Select your active views below.</span>
-      </div>
+
 
       <header className="bg-white border-b border-slate-200 sticky top-0 z-50 shadow-sm">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
@@ -499,13 +495,13 @@ export default function App() {
         <DashboardStats activePlan={activePlan} />
 
         {/* Section Navigation Tabs */}
-        <div id="navigation-tabs" className="flex border-b border-slate-205 mb-8 overflow-x-auto pb-px gap-8">
+        <div id="navigation-tabs" className="flex border-b border-slate-200 mb-8 overflow-x-auto pb-px gap-8">
           <button
             id="tab-btn-plans"
             onClick={() => setActiveTab('plans')}
-            className={`pb-3 text-xs font-bold tracking-wider uppercase border-b-2 hover:border-indigo-600 hover:text-indigo-600 transition flex items-center gap-2 whitespace-nowrap cursor-pointer ${
+            className={`pb-3 text-xs font-bold tracking-wider uppercase border-b-2 hover:border-orange-600 hover:text-orange-600 transition flex items-center gap-2 whitespace-nowrap cursor-pointer ${
               activeTab === 'plans' 
-                ? 'border-indigo-600 text-indigo-700 font-extrabold' 
+                ? 'border-orange-600 text-orange-700 font-extrabold' 
                 : 'border-transparent text-slate-400'
             }`}
           >
@@ -516,9 +512,9 @@ export default function App() {
           <button
             id="tab-btn-directions"
             onClick={() => setActiveTab('directions')}
-            className={`pb-3 text-xs font-bold tracking-wider uppercase border-b-2 hover:border-indigo-600 hover:text-indigo-600 transition flex items-center gap-2 whitespace-nowrap cursor-pointer ${
+            className={`pb-3 text-xs font-bold tracking-wider uppercase border-b-2 hover:border-orange-600 hover:text-orange-600 transition flex items-center gap-2 whitespace-nowrap cursor-pointer ${
               activeTab === 'directions' 
-                ? 'border-indigo-600 text-indigo-700 font-extrabold' 
+                ? 'border-orange-600 text-orange-700 font-extrabold' 
                 : 'border-transparent text-slate-400'
             }`}
           >
@@ -529,16 +525,16 @@ export default function App() {
           <button
             id="tab-btn-reviews"
             onClick={() => setActiveTab('reviews')}
-            className={`pb-3 text-xs font-bold tracking-wider uppercase border-b-2 hover:border-indigo-600 hover:text-indigo-600 transition flex items-center gap-2 whitespace-nowrap cursor-pointer ${
+            className={`pb-3 text-xs font-bold tracking-wider uppercase border-b-2 hover:border-orange-600 hover:text-orange-600 transition flex items-center gap-2 whitespace-nowrap cursor-pointer ${
               activeTab === 'reviews' 
-                ? 'border-indigo-600 text-indigo-700 font-extrabold' 
+                ? 'border-orange-600 text-orange-700 font-extrabold' 
                 : 'border-transparent text-slate-400'
             }`}
           >
             <Eye size={14} />
             QC Review Desk
             {pendingReviewsCount > 0 && (
-              <span className="ml-1.5 bg-indigo-100 text-indigo-700 text-[10px] font-bold px-2 py-0.5 rounded-full ring-1 ring-indigo-250">
+              <span className="ml-1.5 bg-orange-100 text-orange-700 text-[10px] font-bold px-2 py-0.5 rounded-full ring-1 ring-orange-200">
                 {pendingReviewsCount}
               </span>
             )}

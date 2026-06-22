@@ -4,15 +4,6 @@ import { KeyRound, UserPlus, LogIn, Sparkles, AlertCircle, ShieldAlert, Users, F
 
 const DEFAULTS: User[] = [
   {
-    id: 'user_alex',
-    username: 'alex',
-    name: 'Supervisor Alex',
-    role: 'supervisor',
-    division: 'all',
-    password: 'password',
-    createdAt: new Date().toISOString()
-  },
-  {
     id: 'user_jordan',
     username: 'jordan',
     name: 'Jordan (Video Specialist)',
@@ -50,11 +41,18 @@ export default function AuthScreen({ onLoginSuccess }: AuthScreenProps) {
   // Load existing users or initialize with defaults
   const getStoredUsers = (): User[] => {
     const stored = localStorage.getItem('registered_users');
+    let list: User[] = [];
     if (!stored) {
-      localStorage.setItem('registered_users', JSON.stringify(DEFAULTS));
-      return DEFAULTS;
+      list = DEFAULTS;
+    } else {
+      list = JSON.parse(stored);
     }
-    return JSON.parse(stored);
+    // Deeply clean up the supervisor Alex if he exists from previous default state
+    const cleaned = list.filter(u => u.username !== 'alex');
+    if (cleaned.length !== list.length || !stored) {
+      localStorage.setItem('registered_users', JSON.stringify(cleaned));
+    }
+    return cleaned;
   };
 
   const [registeredUsers, setRegisteredUsers] = useState<User[]>(getStoredUsers);
@@ -348,17 +346,6 @@ export default function AuthScreen({ onLoginSuccess }: AuthScreenProps) {
               className="w-full px-3 py-2 bg-white hover:bg-orange-50 hover:border-orange-350 transition border border-slate-200 rounded-xl flex items-center justify-between text-[11px] font-bold text-slate-700 cursor-pointer select-none"
             >
               <span className="flex items-center gap-1.5">
-                <ShieldAlert size={12} className="text-orange-600" />
-                <span>Alex (Supervisor)</span>
-              </span>
-              <span className="text-[9px] font-mono text-slate-400">PW: password</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => handleQuickLogin(DEFAULTS[1])}
-              className="w-full px-3 py-2 bg-white hover:bg-orange-50 hover:border-orange-350 transition border border-slate-200 rounded-xl flex items-center justify-between text-[11px] font-bold text-slate-700 cursor-pointer select-none"
-            >
-              <span className="flex items-center gap-1.5">
                 <Video size={12} className="text-indigo-600" />
                 <span>Jordan (Video Specialist)</span>
               </span>
@@ -366,7 +353,7 @@ export default function AuthScreen({ onLoginSuccess }: AuthScreenProps) {
             </button>
             <button
               type="button"
-              onClick={() => handleQuickLogin(DEFAULTS[2])}
+              onClick={() => handleQuickLogin(DEFAULTS[1])}
               className="w-full px-3 py-2 bg-white hover:bg-orange-50 hover:border-orange-350 transition border border-slate-200 rounded-xl flex items-center justify-between text-[11px] font-bold text-slate-700 cursor-pointer select-none"
             >
               <span className="flex items-center gap-1.5">
